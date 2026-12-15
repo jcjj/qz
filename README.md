@@ -28,3 +28,7 @@ Después de descargar el ZIP
 2. Instala el certificado Root CA como autoridad de confianza en los equipos clientes donde correrá QZ Tray (y configúralo en QZ Tray según tu flujo).
 3. Usa el certificado público y la clave privada en tu backend/aplicación web para firmar las solicitudes hacia QZ Tray.
 Si me compartes cómo está alojado tu sistema (dominio en la nube, IP local o localhost) y en qué lenguaje está tu backend, puedo orientarte sobre qué poner en el dominio y cómo firmar las peticiones.
+
+https://jcjj.github.io/qz/
+
+https://qz.io/

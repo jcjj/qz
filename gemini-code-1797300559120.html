@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generador de Certificados QZ Tray (JS)</title>
+  <script src="https://cdn.jsdelivr.net/npm/node-forge@1.3.1/dist/forge.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --border: #cbd5e1;
+      --error-bg: #fee2e2;
+      --error-text: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 2rem 1rem;
+    }
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      background: var(--card);
+      padding: 2rem;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+    }
+    h1 { margin-top: 0; font-size: 1.5rem; }
+    p.subtitle {
+      color: var(--muted);
+      margin-top: -0.4rem;
+      margin-bottom: 1.5rem;
+      font-size: 0.95rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+    .full { grid-column: 1 / -1; }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+    }
+    input {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+    small {
+      display: block;
+      color: var(--muted);
+      font-size: 0.78rem;
+      margin-top: 0.25rem;
+    }
+    .alert {
+      display: none;
+      background: var(--error-bg);
+      color: var(--error-text);
+      padding: 0.85rem 1rem;
+      border-radius: 8px;
+      margin-bottom: 1.25rem;
+      font-size: 0.9rem;
+    }
+    button {
+      margin-top: 1.5rem;
+      width: 100%;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 0.85rem 1.2rem;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: var(--primary-hover); }
+    button:disabled { opacity: 0.65; cursor: not-allowed; }
+    @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Generador de Certificados para QZ Tray</h1>
+    <p class="subtitle">
+      Genera tu Root CA, certificado público y clave privada en un único <strong>.zip</strong> directamente en tu navegador.
+    </p>
+
+    <div id="errorBox" class="alert"></div>
+
+    <form id="certForm" autocomplete="off">
+      <div class="grid">
+        <div>
+          <label for="country">Código de País (2 letras) *</label>
+          <input type="text" id="country" maxlength="2" required value="PE" />
+        </div>
+
+        <div>
+          <label for="state">Departamento / Estado</label>
+          <input type="text" id="state" placeholder="Ej. Puno" />
+        </div>
+
+        <div>
+          <label for="locality">Ciudad / Localidad</label>
+          <input type="text" id="locality" placeholder="Ej. Azangaro" />
+        </div>
+
+        <div>
+          <label for="unit">Área / Unidad</label>
+          <input type="text" id="unit" value="Sistemas" />
+        </div>
+
+        <div class="full">
+          <label for="organization">Nombre de la Empresa / Organización *</label>
+          <input type="text" id="organization" required placeholder="Ej. Mi Empresa POS S.A.C." />
+        </div>
+
+        <div class="full">
+          <label for="caCommonName">Nombre de la Autoridad Raíz (Root CA Common Name)</label>
+          <input type="text" id="caCommonName" placeholder="Si lo dejas vacío se usará: [Organización] Root CA" />
+        </div>
+
+        <div class="full">
+          <label for="commonName">Dominio o Host del Certificado (Common Name) *</label>
+          <input type="text" id="commonName" required placeholder="Ej. pos.miempresa.com o localhost" />
+          <small>Dominio o identificador de tu sistema web que se conecta a QZ Tray.</small>
+        </div>
+
+        <div class="full">
+          <label for="email">Correo Electrónico de Contacto</label>
+          <input type="email" id="email" placeholder="soporte@miempresa.com" />
+        </div>
+
+        <div>
+          <label for="caDays">Vigencia Root CA (días)</label>
+          <input type="number" id="caDays" min="365" max="7300" value="3650" />
+          <small>3650 días = 10 años</small>
+        </div>
+
+        <div>
+          <label for="certDays">Vigencia Certificado Firma (días)</label>
+          <input type="number" id="certDays" min="30" max="3650" value="1825" />
+          <small>1825 días = 5 años</small>
+        </div>
+      </div>
+
+      <button type="submit" id="submitBtn">Generar y Descargar ZIP</button>
+    </form>
+  </div>
+
+  <script>
+    const forge = window.forge;
+    const JSZip = window.JSZip;
+
+    const form = document.getElementById("certForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const errorBox = document.getElementById("errorBox");
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = "block";
+    }
+
+    function hideError() {
+      errorBox.textContent = "";
+      errorBox.style.display = "none";
+    }
+
+    function randomSerialHex(bytesLen = 16) {
+      const bytes = forge.random.getBytesSync(bytesLen);
+      let hex = forge.util.bytesToHex(bytes);
+      // Evita serial negativo en ASN.1 (bit más significativo en 0)
+      const firstNibble = parseInt(hex[0], 16) & 0x7;
+      hex = firstNibble.toString(16) + hex.slice(1);
+      return hex;
+    }
+
+    function buildAttrs(fields, commonName) {
+      const attrs = [];
+      if (fields.country) attrs.push({ name: "countryName", value: fields.country });
+      if (fields.state) attrs.push({ name: "stateOrProvinceName", value: fields.state });
+      if (fields.locality) attrs.push({ name: "localityName", value: fields.locality });
+      if (fields.organization) attrs.push({ name: "organizationName", value: fields.organization });
+      if (fields.unit) attrs.push({ name: "organizationalUnitName", value: fields.unit });
+      attrs.push({ name: "commonName", value: commonName });
+      if (fields.email) attrs.push({ name: "emailAddress", value: fields.email });
+      return attrs;
+    }
+
+    function addDays(date, days) {
+      const d = new Date(date.getTime());
+      d.setUTCDate(d.getUTCDate() + days);
+      return d;
+    }
+
+    function slugify(str) {
+      return (
+        str
+          .toLowerCase()
+          .replace(/[^a-z0-9\-]+/g, "-")
+          .replace(/^-+|-+$/g, "") || "qz-tray"
+      );
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideError();
+
+      const country = document.getElementById("country").value.trim().toUpperCase();
+      const state = document.getElementById("state").value.trim();
+      const locality = document.getElementById("locality").value.trim();
+      const unit = document.getElementById("unit").value.trim();
+      const organization = document.getElementById("organization").value.trim();
+      const caCommonNameInput = document.getElementById("caCommonName").value.trim();
+      const commonName = document.getElementById("commonName").value.trim();
+      const email = document.getElementById("email").value.trim();
+      const caDays = Math.max(365, Math.min(7300, parseInt(document.getElementById("caDays").value, 10) || 3650));
+      const certDays = Math.max(30, Math.min(3650, parseInt(document.getElementById("certDays").value, 10) || 1825));
+
+      if (country.length !== 2) {
+        showError("El código de país debe tener exactamente 2 letras (ej. PE, MX, ES, CO).");
+        return;
+      }
+      if (!organization || !commonName) {
+        showError("La Organización y el Common Name (Dominio/Host) son obligatorios.");
+        return;
+      }
+
+      const caCommonName = caCommonNameInput || `${organization} Root CA`;
+      const baseFields = { country, state, locality, organization, unit, email };
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Generando claves y certificados...";
+
+      // Ceder un frame para que el botón actualice su texto antes del cómputo RSA
+      await new Promise((r) => setTimeout(r, 30));
+
+      try {
+        const now = new Date();
+
+        // 1. Generar Root CA (RSA 4096)
+        const caKeys = forge.pki.rsa.generateKeyPair({ bits: 4096, e: 0x10001 });
+        const caCert = forge.pki.createCertificate();
+        caCert.publicKey = caKeys.publicKey;
+        caCert.serialNumber = randomSerialHex(16);
+        caCert.validity.notBefore = now;
+        caCert.validity.notAfter = addDays(now, caDays);
+
+        const caAttrs = buildAttrs(baseFields, caCommonName);
+        caCert.setSubject(caAttrs);
+        caCert.setIssuer(caAttrs);
+        caCert.setExtensions([
+          { name: "basicConstraints", cA: true },
+          { name: "keyUsage", keyCertSign: true, cRLSign: true },
+          { name: "subjectKeyIdentifier" }
+        ]);
+        caCert.sign(caKeys.privateKey, forge.md.sha512.create());
+
+        // 2. Generar Certificado de Firma + Clave Privada (RSA 2048) firmados por Root CA
+        const signKeys = forge.pki.rsa.generateKeyPair({ bits: 2048, e: 0x10001 });
+        const signCert = forge.pki.createCertificate();
+        signCert.publicKey = signKeys.publicKey;
+        signCert.serialNumber = randomSerialHex(16);
+        signCert.validity.notBefore = now;
+        signCert.validity.notAfter = addDays(now, certDays);
+
+        signCert.setSubject(buildAttrs(baseFields, commonName));
+        signCert.setIssuer(caCert.subject.attributes);
+        signCert.setExtensions([
+          { name: "basicConstraints", cA: false },
+          { name: "keyUsage", digitalSignature: true, nonRepudiation: true },
+          { name: "subjectKeyIdentifier" },
+          { name: "authorityKeyIdentifier", keyIdentifier: true }
+        ]);
+        signCert.sign(caKeys.privateKey, forge.md.sha512.create());
+
+        // 3. Exportar a PEM
+        const caKeyPem = forge.pki.privateKeyToPem(caKeys.privateKey);
+        const caCertPem = forge.pki.certificateToPem(caCert);
+        const signKeyPem = forge.pki.privateKeyToPem(signKeys.privateKey);
+        const signCertPem = forge.pki.certificateToPem(signCert);
+
+        const readme = [
+          "CERTIFICADOS QZ TRAY GENERADOS",
+          "==============================",
+          `Organización : ${organization}`,
+          `Root CA      : ${caCommonName} (${caDays} días)`,
+          `Certificado  : ${commonName} (${certDays} días)`,
+          "",
+          "ARCHIVOS INCLUIDOS:",
+          "1. root-ca.crt",
+          "   - Certificado raíz de confianza para instalar en equipos cliente o usar como override.crt.",
+          "2. root-ca.key",
+          "   - Clave privada de tu Root CA. Guárdala offline y nunca la subas a un repositorio público.",
+          "3. digital-certificate.txt",
+          "   - Certificado público firmado por tu Root CA para qz.security.setCertificatePromise().",
+          "4. private-key.pem",
+          "   - Clave privada de firma. Guárdala en un entorno seguro (nunca en repositorios públicos)."
+        ].join("\n");
+
+        // 4. Empaquetar en ZIP y descargar
+        const zip = new JSZip();
+        zip.file("root-ca.crt", caCertPem);
+        zip.file("root-ca.key", caKeyPem);
+        zip.file("digital-certificate.txt", signCertPem);
+        zip.file("private-key.pem", signKeyPem);
+        zip.file("README.txt", readme);
+
+        const blob = await zip.generateAsync({ type: "blob" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `certificados-qz-${slugify(organization)}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      } catch (err) {
+        showError("Error al generar los certificados: " + (err && err.message ? err.message : String(err)));
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Generar y Descargar ZIP";
+      }
+    });
+  </script>
+</body>
+</html>
